@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bronchovo"
+version = "1.0.0"
+description = "Visual odometry and pose-estimation benchmark for bronchoscopy (IROS 2023 + JMRR 2024)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "GPL-3.0" }
+dependencies = ["numpy", "scipy", "pandas", "matplotlib", "opencv-contrib-python-headless>=4.8,<5"]
+
+[project.optional-dependencies]
+learned = ["torch", "kornia>=0.7"]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["bronchovo"]

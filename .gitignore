@@ -27,3 +27,9 @@ draft
 new_lung
 data_prepare
 *.pdf
+# unified benchmark
+results/raw
+datasets/
+cpp/build
+*.egg-info
+.pytest_cache

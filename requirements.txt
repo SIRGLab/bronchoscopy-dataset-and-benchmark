@@ -1,0 +1,8 @@
+numpy
+scipy
+pandas
+matplotlib
+opencv-contrib-python-headless>=4.8,<5
+torch
+kornia>=0.7
+pytest
