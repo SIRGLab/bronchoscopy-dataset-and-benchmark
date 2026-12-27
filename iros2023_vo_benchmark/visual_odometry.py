@@ -216,25 +216,45 @@ class VisualOdometry(object):
             self.kps_list += [self.kps_ref.shape[0]]
 
     def processFrame(self, frame_id):
+        is_loftr = self.feature_tracker.feature_manager.detector_type == FeatureDetectorTypes.LOFTR
         try:
-        # track features 
             self.timer_feat.start()
-            if self.feature_tracker.feature_manager.detector_type == FeatureDetectorTypes.LOFTR:
-                self.track_result = self.feature_tracker.track_LoFTR(self.prev_image, self.cur_image, self.mask)
-            else:
-                self.track_result = self.feature_tracker.track(self.prev_image, self.cur_image, self.kps_ref, self.des_ref)
-            self.timer_feat.refresh()
-            # estimate pose 
+            try:
+                if is_loftr:
+                    self.track_result = None
+                    self.track_result = self.feature_tracker.track_LoFTR(self.prev_image, self.cur_image, self.mask)
+                else:
+                    self.track_result = self.feature_tracker.track(self.prev_image, self.cur_image, self.kps_ref, self.des_ref)
+            finally:
+                self.timer_feat.refresh()
+            # estimate pose
             self.timer_pose_est.start()
-        # try:
             R, t = self.estimatePose(self.track_result.kps_ref_matched, self.track_result.kps_cur_matched)  
             self.num_process_frames += 1   
             self.success_flag = 1
-        except:
+        except Exception as error:
             R = np.eye(3)
             t = np.zeros([3,1])
             self.success_flag = 0
+            if is_loftr:
+                print('LoFTR pair failed at frame', frame_id, type(error).__name__)
         self.timer_pose_est.refresh()
+
+        if is_loftr and not self.success_flag:
+            # LoFTR matches image pairs. There is no single-frame detector to
+            # reinitialize, and track() advances prev_image after this call.
+            matches = getattr(self.track_result, 'kps_cur_matched', None)
+            self.num_matched_kps = 0 if matches is None else len(matches)
+            self.num_inliers = 0
+            self.kps_list.append(self.num_matched_kps)
+            self.num_inliers_list.append(0)
+            self.track_result = self.mask_match = None
+            self.kps_ref = self.kps_cur = self.des_ref = self.des_cur = None
+            self.draw_img = cv2.cvtColor(self.cur_image, cv2.COLOR_GRAY2RGB)
+            self.getAbsoluteScale(frame_id)
+            self.updateHistory()
+            return
+
         # save matches to file
         try:
             self.save_matches(frame_id)
@@ -357,7 +377,7 @@ class VisualOdometry(object):
             self.traj3d_est.append(p)
             pg = [self.trueX-self.t0_gt[0], self.trueY-self.t0_gt[1], self.trueZ-self.t0_gt[2]]  # the groudtruth traj starts at 0  
             self.traj3d_gt.append(pg)     
-            self.poses.append(poseRt(self.cur_R, p))   
+            self.poses.append(poseRt(self.cur_R, np.asarray(p).reshape(3)))
         self.abs_poses.append(poseRt(self.cur_R, self.cur_t.reshape(3)))
     def save_pose_TUM(self, fname):
         tum_pose = [self.matrix2line(pos) for pos in self.poses]
